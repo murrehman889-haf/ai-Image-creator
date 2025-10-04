@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+}
+
+// --- enums ---
+enum GenerationStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+// --- Shop model ---
+model Shop {
+  myshopifyDomain String       @id   // primary key
+  accessToken     String
+  email           String?
+  installDate     DateTime?    @map("install_date")
+
+  products        Product[]
+  generations     Generation[]
+
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+model Product {
+  id               String   @id @default(cuid())
+  shopDomain       String
+  shop             Shop     @relation(fields: [shopDomain], references: [myshopifyDomain], onDelete: Cascade)
+
+  shopifyProductId String   @map("shopify_product_id")
+  title            String
+  description      String?
+  imageUrl         String?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([shopDomain])
+}
+
+// --- Generation model ---
+model Generation {  
+  id               String           @id @default(cuid())
+  generationId     String?          @map("generation_id")
+  productId        String?          @map("product_id")
+  prompt           String
+  generationStatus GenerationStatus @default(PENDING)
+  jobId            String?          @map("job_id")
+  jobStatus        JobStatus?       @map("job_status")
+  error            Json?           
+  inputImage       Json?           
+
+  // relation
+  myshopifyDomain  String
+  shop             Shop     @relation(fields: [myshopifyDomain], references: [myshopifyDomain], onDelete: Cascade)
+
+  result           Result?  // one-to-one relation
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("generations")
+}
+
+model Result {
+  id           String      @id @default(cuid())
+  outputImage  String      @map("output_image")  // single image url
+  generationId String      @unique               // enforce 1-1 relation
+  generation   Generation  @relation(fields: [generationId], references: [id], onDelete: Cascade)
+  feedback     Feedback?
+
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Feedback {
+  id          String   @id @default(cuid())
+  isThumbsUp  Boolean?
+  description Json?
+  resultId    String   @unique
+  result      Result   @relation(fields: [resultId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
